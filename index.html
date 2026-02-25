@@ -1,0 +1,541 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Космический Прыгун</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap');
+*{margin:0;padding:0;box-sizing:border-box;}
+body{background:#05000f;display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:100vh;font-family:'Press Start 2P',monospace;overflow:hidden;}
+#stars{position:fixed;top:0;left:0;width:100%;height:100%;pointer-events:none;z-index:0;}
+.star{position:absolute;background:white;border-radius:50%;animation:twinkle var(--dur) infinite alternate;}
+@keyframes twinkle{from{opacity:0.1}to{opacity:0.9}}
+#ui{position:relative;z-index:10;display:flex;gap:22px;margin-bottom:8px;color:#fff;font-size:8px;text-shadow:0 0 10px #a855f7;flex-wrap:wrap;justify-content:center;}
+#ui span{color:#f0abfc;}
+#gameCanvas{position:relative;z-index:10;border:2px solid #7c3aed;box-shadow:0 0 50px #7c3aed99;border-radius:4px;display:block;}
+#overlay{position:fixed;z-index:20;top:0;left:0;right:0;bottom:0;display:flex;flex-direction:column;align-items:center;justify-content:center;background:rgba(5,0,15,0.93);color:#fff;text-align:center;gap:16px;}
+#overlay h1{font-size:20px;color:#f0abfc;text-shadow:0 0 30px #a855f7;line-height:1.7;}
+#overlay p{font-size:8px;color:#c4b5fd;line-height:2.4;}
+.btn{background:linear-gradient(135deg,#7c3aed,#a855f7);border:none;color:#fff;font-family:'Press Start 2P',monospace;font-size:10px;padding:13px 26px;cursor:pointer;border-radius:4px;box-shadow:0 0 20px #a855f766;transition:transform 0.1s,box-shadow 0.1s;}
+.btn:hover{transform:scale(1.05);box-shadow:0 0 30px #a855f7cc;}
+#controls{position:relative;z-index:10;margin-top:8px;font-size:7px;color:#5b21b6;text-align:center;line-height:2;}
+#levelBanner{position:fixed;z-index:25;top:50%;left:50%;transform:translate(-50%,-50%);font-size:22px;color:#f0abfc;text-shadow:0 0 30px #a855f7;pointer-events:none;display:none;text-align:center;line-height:2;background:rgba(5,0,15,0.7);padding:20px 30px;border-radius:8px;border:1px solid #7c3aed;}
+/* STORY */
+#storyScreen{position:fixed;z-index:30;top:0;left:0;right:0;bottom:0;display:none;flex-direction:column;align-items:center;justify-content:center;background:rgba(2,0,10,0.97);animation:sfi 0.4s ease;}
+@keyframes sfi{from{opacity:0}to{opacity:1}}
+#storyBox{max-width:700px;width:92%;border:2px solid #7c3aed;border-radius:12px;background:linear-gradient(160deg,#0e0028,#1a003e);box-shadow:0 0 60px #7c3aed55;overflow:hidden;}
+#storyHeader{background:linear-gradient(90deg,#3b0764,#6d28d9);padding:13px 22px;font-size:9px;color:#f0abfc;letter-spacing:2px;}
+#storyBody{padding:22px 26px;display:flex;flex-direction:column;gap:16px;max-height:370px;overflow-y:auto;}
+#storyBody::-webkit-scrollbar{width:4px;}
+#storyBody::-webkit-scrollbar-thumb{background:#7c3aed;border-radius:2px;}
+.dline{display:flex;align-items:flex-start;gap:14px;animation:sdi 0.35s ease both;}
+@keyframes sdi{from{opacity:0;transform:translateX(-14px)}to{opacity:1;transform:translateX(0)}}
+.dline.r{flex-direction:row-reverse;animation-name:sdir;}
+@keyframes sdir{from{opacity:0;transform:translateX(14px)}to{opacity:1;transform:translateX(0)}}
+.av{width:52px;height:52px;border-radius:8px;flex-shrink:0;display:flex;align-items:center;justify-content:center;font-size:24px;border:2px solid #7c3aed;background:#160030;}
+.av.r{border-color:#f97316;background:#1c0800;}
+.bubble{background:rgba(124,58,237,0.15);border:1px solid #7c3aed44;border-radius:10px;padding:11px 14px;font-size:7px;color:#e2d9f3;line-height:2.1;flex:1;}
+.bubble.r{background:rgba(249,115,22,0.12);border-color:#f9731644;text-align:right;}
+.who{font-size:6px;color:#a855f7;margin-bottom:5px;letter-spacing:1px;}
+.bubble.r .who{color:#f97316;text-align:right;}
+#storyContinue{padding:14px 24px 20px;display:flex;justify-content:space-between;align-items:center;}
+#storySkip{font-size:7px;color:#5b21b6;cursor:pointer;background:none;border:none;font-family:'Press Start 2P',monospace;}
+#storySkip:hover{color:#a855f7;}
+</style>
+</head>
+<body>
+<div id="stars"></div>
+<div id="ui">
+  <div>СЧЁТ: <span id="scoreDisplay">0</span></div>
+  <div>ЖИЗНИ: <span id="livesDisplay">❤️❤️❤️</span></div>
+  <div>УР: <span id="levelDisplay">1/10</span></div>
+  <div>✦ <span id="crystalDisplay">0/0</span></div>
+  <div>ЗВЁЗДЫ: <span id="bonusDisplay">0/0</span></div>
+</div>
+<canvas id="gameCanvas" width="960" height="540"></canvas>
+<div id="controls">← → движение | ↑/ПРОБЕЛ прыжок (двойной!) | Топни врага сверху | Портал = след. уровень</div>
+<div id="overlay">
+    <audio id="bgMusic" loop>
+  <source src="blue.mp3" type="audio/mpeg">
+</audio>
+<canvas id="gameCanvas" width="960" height="540"></canvas>
+  <h1>КОСМИЧЕСКИЙ<br>ПРЫГУН</h1>
+  <p>
+    Кристаллы +10 | Звёзды +100 | Враги +50<br>
+    Портал = следующий уровень | Двойной прыжок<br><br>
+    <span style="color:#fde68a">10 уровней, эпическая история!</span><br>
+    <span style="color:#86efac;font-size:7px">Помоги Итачи победить злодея Некрона!</span>
+  </p>
+  <button class="btn" onclick="startGame()">НАЧАТЬ ИГРУ</button>
+</div>
+<div id="levelBanner"></div>
+<div id="storyScreen">
+  <div id="storyBox">
+    <div id="storyHeader">ИСТОРИЯ</div>
+    <div id="storyBody"></div>
+    <div id="storyContinue">
+      <button id="storySkip" onclick="continueStory()">Пропустить</button>
+      <button class="btn" onclick="continueStory()">ДАЛЕЕ &gt;</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// Stars
+const sd=document.getElementById('stars');
+for(let i=0;i<160;i++){const s=document.createElement('div');s.className='star';const sz=Math.random()*2.5+0.5;s.style.cssText=`width:${sz}px;height:${sz}px;left:${Math.random()*100}%;top:${Math.random()*100}%;--dur:${(Math.random()*2+1).toFixed(1)}s;animation-delay:${(Math.random()*2).toFixed(1)}s`;sd.appendChild(s);}
+
+const canvas=document.getElementById('gameCanvas'),ctx=canvas.getContext('2d');
+const W=canvas.width,H=canvas.height,GRAV=0.52,JUMP=-14.5,SPEED=5,END_X=2700;
+
+// STORY DATA
+const STORIES=[
+{h:'Пролог',lines:[
+  {av:'⚔️',r:false,who:'ИТАЧИ',t:'Просыпаюсь на обломках корабля... Где я? Что произошло?'},
+  {av:'🤖',r:false,who:'АРКА',t:'Итачи! Слышишь меня? Корабль атаковали. Злодей Некрон захватил все Кристаллы Силы!'},
+  {av:'⚔️',r:false,who:'ИТАЧИ',t:'Некрон... Я должен их вернуть. Без кристаллов галактика погаснет навсегда!'},
+  {av:'👾',r:true, who:'НЕКРОН',t:'Хах-хах! Ты никогда не доберёшься до меня, глупый герой!'},
+  {av:'🤖',r:false,who:'АРКА',t:'Первый кристалл прямо на этой станции. Беги, прыгай — и не падай в пропасть!'},
+]},
+{h:'Глава 1 — Ледяной след',lines:[
+  {av:'⚔️',r:false,who:'ИТАЧИ',t:'Кристалл найден! Но Некрон уже сбежал... куда теперь?'},
+  {av:'🤖',r:false,who:'АРКА',t:'Сигнал ведёт в ледяную пещеру планеты Фрозор. Осторожно — там очень скользко!'},
+  {av:'👾',r:true, who:'НЕКРОН',t:'Мои стражи заморозят тебя насмерть! Возвращайся домой, пока цел!'},
+  {av:'⚔️',r:false,who:'ИТАЧИ',t:'Тот, кто страшится смерти — не способен победить.'},
+]},
+{h:'Глава 2 — Огонь Некрона',lines:[
+  {av:'🤖',r:false,who:'АРКА',t:'Молодец! Второй кристалл у нас. Но впереди — вулкан Карак-Дум.'},
+  {av:'⚔️',r:false,who:'ИТАЧИ',t:'Вулкан? Некрон спрятал кристалл прямо в жерле?'},
+  {av:'👾',r:true, who:'НЕКРОН',t:'Именно! Мои огненные стражи сожгут тебя заживо!'},
+  {av:'⚔️',r:false,who:'ИТАЧИ',t:'Огонь — моя стихия. Кацу!'},
+]},
+{h:'Глава 3 — Живые Джунгли',lines:[
+  {av:'⚔️',r:false,who:'ИТАЧИ',t:'Три кристалла. Ещё семь. Я должен выдержать.'},
+  {av:'🤖',r:false,who:'АРКА',t:'Держись! Следующий — джунгли Вир-Тана. Там живёт древний мудрец.'},
+  {av:'🧙',r:true, who:'МУДРЕЦ',t:'Юный воин... Я ждал тебя. Кристалл скрыт среди лиан. Некрон боится этого места.'},
+  {av:'⚔️',r:false,who:'ИТАЧИ',t:'Я чувствую его чакру. Благодарю, мудрец.'},
+  {av:'🧙',r:true, who:'МУДРЕЦ',t:'Эти джунгли живые. Они помогут тому, кто чист сердцем. Иди, герой!'},
+]},
+{h:'Глава 4 — Глубины океана',lines:[
+  {av:'🤖',r:false,who:'АРКА',t:'Итачи! Пятый кристалл упал на дно океана планеты Акваррис!'},
+  {av:'⚔️',r:false,who:'ИТАЧИ',t:'Подводный мир? Мой джетпак не рассчитан на воду...'},
+  {av:'🤖',r:false,who:'АРКА',t:'Там есть воздушные острова и пузыри. Прыгай между ними!'},
+  {av:'👾',r:true, who:'НЕКРОН',t:'Ты утонешь, Итачи! Глубина поглотит тебя!'},
+  {av:'⚔️',r:false,who:'ИТАЧИ',t:'Тот, кто знает боль — не боится глубины.'},
+]},
+{h:'Глава 5 — Пустыня Забвения',lines:[
+  {av:'⚔️',r:false,who:'ИТАЧИ',t:'Пять кристаллов! Половина пути позади!'},
+  {av:'🤖',r:false,who:'АРКА',t:'Следующий — в пустыне Каль-Дор. Жара невыносимая, быстрые платформы.'},
+  {av:'👾',r:true, who:'НЕКРОН',t:'В пустыне нет тени! Мои стражи ждут тебя на каждом камне!'},
+  {av:'⚔️',r:false,who:'ИТАЧИ',t:'Шаринган видит всё.'},
+]},
+{h:'Глава 6 — Вечная Мерзлота',lines:[
+  {av:'🤖',r:false,who:'АРКА',t:'Семь кристаллов! Осталось три. Но дальше — арктический полюс Нордис.'},
+  {av:'⚔️',r:false,who:'ИТАЧИ',t:'Опять лёд? Некрон издевается надо мной!'},
+  {av:'👾',r:true, who:'НЕКРОН',t:'На этот раз платформы ещё уже, а мороз ещё крепче! Хахаха!'},
+  {av:'🤖',r:false,who:'АРКА',t:'Итачи, я обновила ботинки. Сцепление улучшено на 3%... прости, больше не смогла.'},
+  {av:'⚔️',r:false,who:'ИТАЧИ',t:'Достаточно. Иду.'},
+]},
+{h:'Глава 7 — Город Машин',lines:[
+  {av:'🤖',r:false,who:'АРКА',t:'Восьмой кристалл в Киберполисе — городе дронов Некрона.'},
+  {av:'⚔️',r:false,who:'ИТАЧИ',t:'Техника против ниндзюцу. Посмотрим.'},
+  {av:'👾',r:true, who:'НЕКРОН',t:'МОИ дроны непобедимы! Ты провалишься под электрические платформы!'},
+  {av:'🤖',r:false,who:'АРКА',t:'Я взломала часть систем. Некоторые платформы медленнее... наверное.'},
+  {av:'⚔️',r:false,who:'ИТАЧИ',t:'Амэнотэдзикара.'},
+]},
+{h:'Глава 8 — Небесные острова',lines:[
+  {av:'⚔️',r:false,who:'ИТАЧИ',t:'Девять кристаллов! Некрон, последний — твой!'},
+  {av:'👾',r:true, who:'НЕКРОН',t:'Ты не доберёшься! Я на острове Аэрон — выше облаков!'},
+  {av:'🤖',r:false,who:'АРКА',t:'Платформы из чистых облаков — нестабильны!'},
+  {av:'⚔️',r:false,who:'ИТАЧИ',t:'Я всю жизнь ходил по краю. Облака меня не остановят.'},
+  {av:'🤖',r:false,who:'АРКА',t:'Это последний шаг перед финальной битвой. Я верю в тебя!'},
+]},
+{h:'ФИНАЛ — Битва с Некроном!',lines:[
+  {av:'⚔️',r:false,who:'ИТАЧИ',t:'Некрон! Всё кончено. Отдай последний кристалл!'},
+  {av:'👾',r:true, who:'НЕКРОН',t:'НИКОГДА! Я готовился к этому десять лет! Уничтожьте его!!!'},
+  {av:'🤖',r:false,who:'АРКА',t:'Зарк — там есть БОСС. Топни на него трижды!'},
+  {av:'⚔️',r:false,who:'ИТАЧИ',t:'Три прыжка — и галактика свободна. Начинаем!'},
+]},
+];
+
+let storyCB=null;
+function showStory(idx,cb){
+  storyCB=cb;
+  const st=STORIES[idx];if(!st){cb();return;}
+  document.getElementById('storyHeader').textContent=st.h;
+  const body=document.getElementById('storyBody');body.innerHTML='';
+  st.lines.forEach((l,i)=>{
+    const d=document.createElement('div');d.className='dline'+(l.r?' r':'');d.style.animationDelay=(i*0.2)+'s';
+    d.innerHTML=`<div class="av${l.r?' r':''}">${l.av}</div><div class="bubble${l.r?' r':''}"><div class="who">${l.who}</div>${l.t}</div>`;
+    body.appendChild(d);
+  });
+  document.getElementById('storyScreen').style.display='flex';
+}
+function continueStory(){document.getElementById('storyScreen').style.display='none';if(storyCB)storyCB();storyCB=null;}
+
+// LEVELS
+const LEVELS=[
+{name:'Ур.1 — Космическая Станция',bgTop:'#0a0015',bgBot:'#1e0040',platColor:'#4c1d95',platEdge:'#7c3aed',enemyCol:'#ef4444',crystalCol:'#fde68a',bonusCol:'#38bdf8',fx:'space',
+platforms:[{x:0,y:500,w:340,h:20},{x:380,y:500,w:220,h:20},{x:630,y:500,w:260,h:20},{x:920,y:500,w:300,h:20},{x:1260,y:500,w:240,h:20},{x:1540,y:500,w:200,h:20},{x:1780,y:500,w:280,h:20},{x:2100,y:500,w:260,h:20},{x:2420,y:500,w:280,h:20},{x:110,y:390,w:130,h:15},{x:310,y:330,w:110,h:15},{x:500,y:400,w:140,h:15},{x:710,y:340,w:120,h:15},{x:880,y:410,w:110,h:15,mv:true,mx0:850,mx1:1010,spd:1.5},{x:1060,y:300,w:130,h:15},{x:1240,y:380,w:110,h:15,mv:true,mx0:1220,mx1:1390,spd:1.3},{x:1460,y:270,w:120,h:15},{x:1620,y:360,w:140,h:15},{x:1810,y:290,w:110,h:15,mv:true,mx0:1780,mx1:1960,spd:2},{x:1990,y:380,w:130,h:15},{x:2160,y:310,w:140,h:15},{x:2350,y:390,w:120,h:15}],
+enemies:[{x:200,y:474,r:90},{x:730,y:318,r:100},{x:1010,y:474,r:120},{x:1370,y:474,r:90},{x:1560,y:474,r:110},{x:1940,y:474,r:100},{x:2230,y:474,r:90}],
+bonuses:[{x:310,y:280},{x:1060,y:250},{x:2160,y:260}]},
+
+{name:'Ур.2 — Ледяная Пещера',bgTop:'#001828',bgBot:'#003050',platColor:'#0c4a6e',platEdge:'#38bdf8',enemyCol:'#f97316',crystalCol:'#a5f3fc',bonusCol:'#fde68a',fx:'ice',
+platforms:[{x:0,y:500,w:310,h:20},{x:340,y:500,w:190,h:20},{x:570,y:500,w:250,h:20},{x:860,y:500,w:280,h:20},{x:1180,y:500,w:220,h:20},{x:1450,y:500,w:200,h:20},{x:1700,y:500,w:260,h:20},{x:2010,y:500,w:240,h:20},{x:2300,y:500,w:300,h:20},{x:80,y:420,w:90,h:15,icy:true},{x:240,y:350,w:80,h:15,icy:true},{x:400,y:440,w:100,h:15,mv:true,mx0:345,mx1:525,spd:1.8,icy:true},{x:610,y:370,w:90,h:15,icy:true},{x:770,y:300,w:80,h:15,icy:true},{x:920,y:400,w:100,h:15,mv:true,mx0:900,mx1:1090,spd:2,icy:true},{x:1110,y:320,w:90,h:15,icy:true},{x:1280,y:250,w:80,h:15,icy:true},{x:1470,y:380,w:100,h:15,mv:true,mx0:1440,mx1:1640,spd:2.2,icy:true},{x:1660,y:290,w:90,h:15,icy:true},{x:1830,y:400,w:100,h:15,icy:true},{x:2010,y:310,w:90,h:15,mv:true,mx0:2000,mx1:2190,spd:2.5,icy:true},{x:2200,y:220,w:100,h:15,icy:true},{x:2380,y:360,w:120,h:15,icy:true}],
+enemies:[{x:130,y:474,r:80},{x:630,y:474,r:100},{x:940,y:474,r:110},{x:1120,y:474,r:90},{x:1510,y:474,r:120},{x:1820,y:474,r:100},{x:2120,y:474,r:110}],
+bonuses:[{x:240,y:300},{x:770,y:250},{x:1280,y:200}]},
+
+{name:'Ур.3 — Огненный Вулкан',bgTop:'#1c0000',bgBot:'#3b0000',platColor:'#7c2d12',platEdge:'#f97316',enemyCol:'#22c55e',crystalCol:'#fb923c',bonusCol:'#f0abfc',fx:'lava',
+platforms:[{x:0,y:500,w:290,h:20},{x:320,y:500,w:200,h:20},{x:560,y:500,w:240,h:20},{x:850,y:500,w:260,h:20},{x:1160,y:500,w:220,h:20},{x:1430,y:500,w:200,h:20},{x:1680,y:500,w:240,h:20},{x:1970,y:500,w:220,h:20},{x:2260,y:500,w:320,h:20},{x:80,y:430,w:70,h:15},{x:200,y:370,w:70,h:15},{x:330,y:310,w:70,h:15},{x:470,y:420,w:80,h:15,mv:true,mx0:450,mx1:650,spd:2},{x:660,y:340,w:70,h:15},{x:800,y:265,w:70,h:15},{x:940,y:395,w:80,h:15,mv:true,mx0:915,mx1:1115,spd:2.5},{x:1120,y:305,w:70,h:15},{x:1260,y:230,w:70,h:15},{x:1400,y:375,w:80,h:15,mv:true,mx0:1375,mx1:1580,spd:3},{x:1590,y:280,w:70,h:15},{x:1720,y:395,w:80,h:15,mv:true,mx0:1695,mx1:1900,spd:3},{x:1920,y:300,w:70,h:15},{x:2070,y:220,w:70,h:15},{x:2220,y:360,w:90,h:15}],
+enemies:[{x:150,y:474,r:90},{x:610,y:474,r:100},{x:970,y:474,r:100},{x:1210,y:474,r:100},{x:1500,y:474,r:90},{x:1770,y:474,r:110},{x:2100,y:474,r:90}],
+bonuses:[{x:330,y:260},{x:800,y:215},{x:1260,y:180}]},
+
+{name:'Ур.4 — Дикие Джунгли',bgTop:'#052e16',bgBot:'#14532d',platColor:'#166534',platEdge:'#4ade80',enemyCol:'#dc2626',crystalCol:'#86efac',bonusCol:'#fde68a',fx:'jungle',
+platforms:[{x:0,y:500,w:320,h:20},{x:350,y:500,w:210,h:20},{x:600,y:500,w:270,h:20},{x:910,y:500,w:290,h:20},{x:1250,y:500,w:230,h:20},{x:1530,y:500,w:210,h:20},{x:1790,y:500,w:270,h:20},{x:2110,y:500,w:250,h:20},{x:2410,y:500,w:290,h:20},{x:90,y:410,w:110,h:15},{x:260,y:340,w:100,h:15},{x:420,y:430,w:110,h:15,mv:true,mx0:400,mx1:590,spd:1.4},{x:640,y:360,w:100,h:15},{x:790,y:280,w:110,h:15},{x:970,y:410,w:100,h:15,mv:true,mx0:950,mx1:1140,spd:1.8},{x:1160,y:310,w:110,h:15},{x:1330,y:240,w:100,h:15},{x:1520,y:390,w:110,h:15,mv:true,mx0:1500,mx1:1700,spd:2},{x:1720,y:300,w:100,h:15},{x:1870,y:410,w:110,h:15,mv:true,mx0:1850,mx1:2060,spd:2.2},{x:2090,y:320,w:110,h:15},{x:2260,y:240,w:100,h:15},{x:2420,y:380,w:110,h:15}],
+enemies:[{x:160,y:474,r:100},{x:660,y:474,r:110},{x:990,y:474,r:110},{x:1270,y:474,r:100},{x:1560,y:474,r:120},{x:1880,y:474,r:110},{x:2180,y:474,r:100}],
+bonuses:[{x:260,y:290},{x:790,y:230},{x:1330,y:190}]},
+
+{name:'Ур.5 — Подводный Мир',bgTop:'#082f49',bgBot:'#0c4a6e',platColor:'#075985',platEdge:'#22d3ee',enemyCol:'#f59e0b',crystalCol:'#7dd3fc',bonusCol:'#f0abfc',fx:'water',
+platforms:[{x:0,y:500,w:300,h:20},{x:330,y:500,w:200,h:20},{x:570,y:500,w:260,h:20},{x:880,y:500,w:280,h:20},{x:1210,y:500,w:220,h:20},{x:1490,y:500,w:200,h:20},{x:1750,y:500,w:260,h:20},{x:2060,y:500,w:240,h:20},{x:2360,y:500,w:300,h:20},{x:80,y:420,w:100,h:15,mv:true,mx0:60,mx1:200,spd:1.5},{x:250,y:360,w:90,h:15,mv:true,mx0:230,mx1:380,spd:1.4},{x:430,y:440,w:100,h:15,mv:true,mx0:400,mx1:560,spd:1.5},{x:620,y:370,w:90,h:15,mv:true,mx0:600,mx1:750,spd:1.8},{x:790,y:300,w:90,h:15,mv:true,mx0:760,mx1:930,spd:1.8},{x:1010,y:400,w:100,h:15,mv:true,mx0:990,mx1:1150,spd:2},{x:1190,y:310,w:90,h:15,mv:true,mx0:1150,mx1:1330,spd:2},{x:1400,y:250,w:90,h:15,mv:true,mx0:1370,mx1:1530,spd:2.2},{x:1580,y:380,w:100,h:15,mv:true,mx0:1550,mx1:1740,spd:2.2},{x:1790,y:280,w:90,h:15,mv:true,mx0:1760,mx1:1930,spd:2.5},{x:1960,y:390,w:100,h:15,mv:true,mx0:1930,mx1:2100,spd:2.5},{x:2160,y:300,w:90,h:15},{x:2330,y:390,w:110,h:15}],
+enemies:[{x:140,y:474,r:80},{x:640,y:474,r:100},{x:1000,y:474,r:110},{x:1230,y:474,r:90},{x:1530,y:474,r:110},{x:1840,y:474,r:100},{x:2140,y:474,r:90}],
+bonuses:[{x:250,y:310},{x:790,y:250},{x:1400,y:200}]},
+
+{name:'Ур.6 — Пустыня',bgTop:'#451a03',bgBot:'#713f12',platColor:'#92400e',platEdge:'#fbbf24',enemyCol:'#60a5fa',crystalCol:'#fde68a',bonusCol:'#f0abfc',fx:'desert',
+platforms:[{x:0,y:500,w:310,h:20},{x:350,y:500,w:200,h:20},{x:600,y:500,w:250,h:20},{x:900,y:500,w:270,h:20},{x:1220,y:500,w:230,h:20},{x:1510,y:500,w:200,h:20},{x:1770,y:500,w:260,h:20},{x:2080,y:500,w:240,h:20},{x:2380,y:500,w:300,h:20},{x:80,y:415,w:100,h:15},{x:250,y:345,w:90,h:15},{x:410,y:435,w:100,h:15},{x:600,y:355,w:95,h:15,mv:true,mx0:580,mx1:770,spd:2.2},{x:790,y:285,w:90,h:15},{x:960,y:405,w:100,h:15},{x:1130,y:315,w:95,h:15,mv:true,mx0:1100,mx1:1300,spd:2.5},{x:1320,y:245,w:90,h:15},{x:1500,y:375,w:100,h:15},{x:1690,y:295,w:95,h:15,mv:true,mx0:1660,mx1:1870,spd:3},{x:1900,y:405,w:100,h:15,mv:true,mx0:1880,mx1:2080,spd:3},{x:2110,y:315,w:90,h:15},{x:2280,y:235,w:100,h:15},{x:2440,y:375,w:100,h:15}],
+enemies:[{x:150,y:474,r:95},{x:650,y:474,r:105},{x:990,y:474,r:115},{x:1250,y:474,r:95},{x:1550,y:474,r:115},{x:1880,y:474,r:105},{x:2180,y:474,r:95}],
+bonuses:[{x:250,y:295},{x:790,y:235},{x:1320,y:195}]},
+
+{name:'Ур.7 — Арктика',bgTop:'#0f172a',bgBot:'#1e3a5f',platColor:'#1e3a5f',platEdge:'#93c5fd',enemyCol:'#f43f5e',crystalCol:'#bfdbfe',bonusCol:'#fde68a',fx:'arctic',
+platforms:[{x:0,y:500,w:300,h:20},{x:340,y:500,w:195,h:20},{x:585,y:500,w:250,h:20},{x:885,y:500,w:275,h:20},{x:1210,y:500,w:225,h:20},{x:1490,y:500,w:195,h:20},{x:1745,y:500,w:260,h:20},{x:2060,y:500,w:240,h:20},{x:2360,y:500,w:295,h:20},{x:80,y:415,w:85,h:15,icy:true},{x:240,y:345,w:80,h:15,icy:true},{x:400,y:430,w:95,h:15,mv:true,mx0:380,mx1:550,spd:2,icy:true},{x:610,y:350,w:80,h:15,icy:true},{x:780,y:265,w:80,h:15,icy:true},{x:960,y:400,w:95,h:15,mv:true,mx0:940,mx1:1120,spd:2.5,icy:true},{x:1150,y:310,w:80,h:15,icy:true},{x:1320,y:235,w:80,h:15,icy:true},{x:1510,y:375,w:95,h:15,mv:true,mx0:1490,mx1:1680,spd:3,icy:true},{x:1710,y:285,w:80,h:15,icy:true},{x:1880,y:400,w:95,h:15,mv:true,mx0:1860,mx1:2060,spd:3.2,icy:true},{x:2090,y:305,w:80,h:15,icy:true},{x:2260,y:220,w:95,h:15,icy:true},{x:2420,y:360,w:110,h:15,icy:true}],
+enemies:[{x:140,y:474,r:85},{x:650,y:474,r:105},{x:1000,y:474,r:110},{x:1250,y:474,r:95},{x:1540,y:474,r:115},{x:1860,y:474,r:105},{x:2160,y:474,r:95}],
+bonuses:[{x:240,y:295},{x:780,y:215},{x:1320,y:185}]},
+
+{name:'Ур.8 — Киберпанк',bgTop:'#0d0221',bgBot:'#1a0533',platColor:'#2d1b69',platEdge:'#e879f9',enemyCol:'#00e5ff',crystalCol:'#e879f9',bonusCol:'#facc15',fx:'cyber',
+platforms:[{x:0,y:500,w:280,h:20},{x:320,y:500,w:190,h:20},{x:560,y:500,w:245,h:20},{x:860,y:500,w:265,h:20},{x:1185,y:500,w:215,h:20},{x:1465,y:500,w:195,h:20},{x:1720,y:500,w:255,h:20},{x:2040,y:500,w:235,h:20},{x:2340,y:500,w:310,h:20},{x:75,y:410,w:75,h:15},{x:220,y:335,w:70,h:15},{x:375,y:415,w:80,h:15},{x:530,y:335,w:75,h:15,mv:true,mx0:510,mx1:710,spd:2.8},{x:740,y:265,w:70,h:15},{x:910,y:395,w:80,h:15},{x:1085,y:305,w:75,h:15,mv:true,mx0:1060,mx1:1265,spd:3},{x:1285,y:230,w:70,h:15},{x:1465,y:365,w:80,h:15},{x:1650,y:280,w:75,h:15,mv:true,mx0:1625,mx1:1840,spd:3.2},{x:1870,y:395,w:80,h:15,mv:true,mx0:1850,mx1:2060,spd:3.5},{x:2090,y:305,w:75,h:15},{x:2260,y:225,w:80,h:15},{x:2430,y:365,w:95,h:15}],
+enemies:[{x:130,y:474,r:80},{x:620,y:474,r:100},{x:980,y:474,r:110},{x:1230,y:474,r:90},{x:1530,y:474,r:110},{x:1870,y:474,r:100},{x:2180,y:474,r:90}],
+bonuses:[{x:220,y:285},{x:740,y:215},{x:1285,y:180}]},
+
+{name:'Ур.9 — Облака',bgTop:'#dbeafe',bgBot:'#93c5fd',platColor:'#fff',platEdge:'#60a5fa',enemyCol:'#f97316',crystalCol:'#60a5fa',bonusCol:'#fde68a',fx:'sky',
+platforms:[{x:0,y:500,w:270,h:20},{x:310,y:500,w:185,h:20},{x:545,y:500,w:240,h:20},{x:840,y:500,w:260,h:20},{x:1165,y:500,w:215,h:20},{x:1445,y:500,w:195,h:20},{x:1705,y:500,w:255,h:20},{x:2025,y:500,w:235,h:20},{x:2325,y:500,w:310,h:20},{x:70,y:420,w:85,h:14,cloud:true},{x:225,y:350,w:75,h:14,cloud:true},{x:390,y:430,w:90,h:14,mv:true,mx0:370,mx1:540,spd:1.2,cloud:true},{x:610,y:355,w:80,h:14,cloud:true},{x:780,y:270,w:75,h:14,cloud:true},{x:960,y:400,w:90,h:14,mv:true,mx0:940,mx1:1115,spd:1.5,cloud:true},{x:1145,y:310,w:80,h:14,cloud:true},{x:1315,y:235,w:75,h:14,cloud:true},{x:1510,y:375,w:90,h:14,mv:true,mx0:1490,mx1:1680,spd:1.8,cloud:true},{x:1710,y:285,w:80,h:14,cloud:true},{x:1890,y:395,w:90,h:14,mv:true,mx0:1870,mx1:2075,spd:2,cloud:true},{x:2105,y:305,w:80,h:14,cloud:true},{x:2275,y:220,w:90,h:14,cloud:true},{x:2435,y:360,w:100,h:14,cloud:true}],
+enemies:[{x:130,y:474,r:80},{x:620,y:474,r:100},{x:1000,y:474,r:110},{x:1250,y:474,r:95},{x:1560,y:474,r:110},{x:1890,y:474,r:100},{x:2200,y:474,r:90}],
+bonuses:[{x:225,y:300},{x:780,y:220},{x:1315,y:185}]},
+
+{name:'Ур.10 — ФИНАЛЬНАЯ БИТВА!',bgTop:'#1a0000',bgBot:'#3b003b',platColor:'#581c87',platEdge:'#fbbf24',enemyCol:'#ef4444',crystalCol:'#fbbf24',bonusCol:'#f0abfc',fx:'final',
+platforms:[{x:0,y:500,w:260,h:20},{x:300,y:500,w:175,h:20},{x:530,y:500,w:235,h:20},{x:830,y:500,w:250,h:20},{x:1150,y:500,w:205,h:20},{x:1425,y:500,w:185,h:20},{x:1685,y:500,w:245,h:20},{x:2005,y:500,w:225,h:20},{x:2310,y:500,w:310,h:20},{x:65,y:420,w:65,h:15},{x:200,y:340,w:60,h:15},{x:345,y:410,w:65,h:15},{x:490,y:325,w:60,h:15,mv:true,mx0:470,mx1:665,spd:3.5},{x:700,y:250,w:60,h:15},{x:880,y:385,w:65,h:15},{x:1060,y:290,w:60,h:15,mv:true,mx0:1035,mx1:1250,spd:4},{x:1280,y:215,w:60,h:15},{x:1475,y:355,w:65,h:15},{x:1680,y:265,w:60,h:15,mv:true,mx0:1655,mx1:1875,spd:4.2},{x:1920,y:385,w:65,h:15,mv:true,mx0:1900,mx1:2115,spd:4.5},{x:2155,y:295,w:65,h:15},{x:2330,y:210,w:75,h:15},{x:2490,y:355,w:90,h:15}],
+enemies:[{x:120,y:474,r:80},{x:580,y:474,r:100},{x:950,y:474,r:110},{x:1200,y:474,r:95},{x:1510,y:474,r:110},{x:1870,y:474,r:100},{x:2200,y:474,r:90},{x:1350,y:474,r:130,boss:true}],
+bonuses:[{x:200,y:290},{x:700,y:200},{x:1280,y:165}]},
+];
+
+let state,player,platforms,enemies,crystals,bonusStars,portal;
+let score,lives,level,particles,cameraX,frameCount,gameLoop,snowflakes=[];
+
+function startGame(){
+  document.getElementById('overlay').style.display='none';
+  score=0;lives=3;
+  if(gameLoop)cancelAnimationFrame(gameLoop);
+  showStory(0,()=>{loadLevel(0);loop();});
+}
+
+function loadLevel(lv){
+  level=lv;cameraX=0;frameCount=0;particles=[];snowflakes=[];state='playing';
+  const d=LEVELS[lv];
+  player={x:80,y:340,w:30,h:38,vx:0,vy:0,onGround:false,jumpsLeft:2,invincible:0,facing:1,wf:0};
+  platforms=d.platforms.map((p,i)=>({...p,id:i,ox:p.x,dir:1}));
+  enemies=d.enemies.map(e=>({x:e.x,y:e.y-32,w:e.boss?48:32,h:e.boss?48:32,minX:e.x-e.r,maxX:e.x+e.r,speed:(1.5+lv*0.35)*(e.boss?1.5:1)*(Math.random()>.5?1:-1),alive:true,boss:!!e.boss,hp:e.boss?3:1}));
+  crystals=[];
+  platforms.slice(9).forEach((p,i)=>{const n=i%3===0?2:1;for(let k=0;k<n;k++)crystals.push({x:p.ox+p.w/2-8+k*22,y:p.y-34,w:14,h:14,collected:false});});
+  bonusStars=d.bonuses.map(b=>({x:b.x,y:b.y,w:20,h:20,collected:false,pulse:0}));
+  portal={x:END_X,y:400,w:44,h:96,active:true};
+  if(d.fx==='ice'||d.fx==='arctic')for(let i=0;i<60;i++)snowflakes.push({x:Math.random()*W,y:Math.random()*H,size:Math.random()*3+1,speed:Math.random()+0.5,drift:Math.random()*.5-.25});
+  updateUI();showBanner(d.name);
+}
+
+function showBanner(t){
+  const b=document.getElementById('levelBanner');b.innerText=t;b.style.display='block';b.style.opacity=1;
+  let i=0;const id=setInterval(()=>{i++;if(i>90)b.style.opacity=Math.max(0,1-(i-90)/30);if(i>120){b.style.display='none';clearInterval(id);}},30);
+}
+
+function updateUI(){
+  document.getElementById('scoreDisplay').textContent=score;
+  document.getElementById('livesDisplay').textContent='❤️'.repeat(Math.max(0,lives));
+  document.getElementById('levelDisplay').textContent=(level+1)+'/10';
+  document.getElementById('crystalDisplay').textContent=crystals.filter(c=>c.collected).length+'/'+crystals.length;
+  document.getElementById('bonusDisplay').textContent=bonusStars.filter(b=>b.collected).length+'/'+bonusStars.length;
+}
+
+const keys={};
+document.addEventListener('keydown',e=>{
+  if(!keys[e.code]){keys[e.code]=true;
+    if((e.code==='ArrowUp'||e.code==='Space')&&state==='playing'&&player.jumpsLeft>0){
+      player.vy=JUMP+(player.jumpsLeft===1?2:0);player.jumpsLeft--;
+      spawnP(player.x+player.w/2,player.y+player.h,'#c4b5fd',7);
+    }
+    // ENTER to continue story
+    if(e.code==='Enter'&&document.getElementById('storyScreen').style.display==='flex')continueStory();
+  }
+  if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space'].includes(e.code))e.preventDefault();
+});
+document.addEventListener('keyup',e=>{keys[e.code]=false;});
+
+function spawnP(x,y,col,n,sp=1){for(let i=0;i<n;i++)particles.push({x,y,vx:(Math.random()-.5)*5*sp,vy:(Math.random()-1)*4*sp,life:50,maxLife:50,color:col,size:Math.random()*4+2});}
+
+function loop(){update();draw();gameLoop=requestAnimationFrame(loop);}
+
+function update(){
+  if(state!=='playing')return;
+  frameCount++;
+  const d=LEVELS[level];
+  platforms.forEach(p=>{
+    if(!p.mv)return;
+    p.x+=p.spd*p.dir;if(p.x<=p.mx0||p.x>=p.mx1)p.dir*=-1;
+    if(player.onGround&&player.y+player.h<=p.y+3&&player.y+player.h>=p.y-3&&player.x+player.w>p.x&&player.x<p.x+p.w)player.x+=p.spd*p.dir;
+  });
+  if(keys['ArrowLeft']){player.vx=-SPEED;player.facing=-1;}
+  else if(keys['ArrowRight']){player.vx=SPEED;player.facing=1;}
+  else player.vx*=(player.onGround?.75:.9);
+  player.vy=Math.min(player.vy+GRAV,20);
+  player.x+=player.vx;player.y+=player.vy;
+  if(player.invincible>0)player.invincible--;
+  if(player.onGround&&Math.abs(player.vx)>.5)player.wf++;
+  if(player.x<0)player.x=0;
+  player.onGround=false;
+  platforms.forEach(p=>{
+    const px=p.mv?p.x:p.ox;
+    if(player.x<px+p.w&&player.x+player.w>px&&player.y+player.h>p.y&&player.y+player.h<p.y+p.h+14&&player.vy>=0){
+      player.y=p.y-player.h;player.vy=0;player.onGround=true;player.jumpsLeft=2;
+      if(p.icy)player.vx*=0.98;
+    }
+  });
+  if(player.y>H+100){
+    lives--;updateUI();
+    if(lives<=0){gameOver();return;}
+    player.x=80;player.y=340;player.vx=0;player.vy=0;cameraX=0;return;
+  }
+  cameraX+=(player.x-W/3-cameraX)*0.1;if(cameraX<0)cameraX=0;
+  enemies.forEach(e=>{
+    if(!e.alive)return;
+    e.x+=e.speed;if(e.x<e.minX||e.x+e.w>e.maxX)e.speed*=-1;
+    if(player.invincible===0&&player.x<e.x+e.w&&player.x+player.w>e.x&&player.y<e.y+e.h&&player.y+player.h>e.y){
+      if(player.vy>1&&player.y+player.h-player.vy<=e.y+12){
+        e.hp--;player.vy=JUMP*.55;spawnP(e.x+e.w/2,e.y+e.h/2,d.enemyCol,e.boss?20:16,1.5);
+        if(e.hp<=0){e.alive=false;score+=e.boss?200:50;}else score+=25;updateUI();
+      }else{
+        lives--;player.invincible=100;spawnP(player.x+15,player.y+19,'#f0abfc',12);updateUI();
+        if(lives<=0){gameOver();return;}
+      }
+    }
+  });
+  crystals.forEach(c=>{if(!c.collected&&player.x<c.x+c.w&&player.x+player.w>c.x&&player.y<c.y+c.h&&player.y+player.h>c.y){c.collected=true;score+=10;updateUI();spawnP(c.x+7,c.y+7,d.crystalCol,12);}});
+  bonusStars.forEach(b=>{b.pulse=(b.pulse+.07)%(Math.PI*2);if(!b.collected&&player.x<b.x+b.w&&player.x+player.w>b.x&&player.y<b.y+b.h&&player.y+player.h>b.y){b.collected=true;score+=100;updateUI();spawnP(b.x+10,b.y+10,d.bonusCol,22,2);}});
+  if(portal.active&&player.x<portal.x+portal.w&&player.x+player.w>portal.x&&player.y<portal.y+portal.h&&player.y+player.h>portal.y){
+    portal.active=false;score+=200;updateUI();
+    if(level<LEVELS.length-1){
+      state='transitioning';
+      const nxt=level+1;
+      showStory(nxt,()=>{loadLevel(nxt);});
+    }else victory();
+  }
+  snowflakes.forEach(f=>{f.y+=f.speed;f.x+=f.drift;if(f.y>H)f.y=0;if(f.x>W)f.x=0;if(f.x<0)f.x=W;});
+  particles.forEach(p=>{p.x+=p.vx;p.y+=p.vy;p.vy+=0.18;p.life--;});
+  particles=particles.filter(p=>p.life>0);
+}
+
+function draw(){
+  const d=LEVELS[level]||LEVELS[0];
+  ctx.clearRect(0,0,W,H);
+  const bg=ctx.createLinearGradient(0,0,0,H);bg.addColorStop(0,d.bgTop);bg.addColorStop(1,d.bgBot);
+  ctx.fillStyle=bg;ctx.fillRect(0,0,W,H);
+  drawFX(d);
+  ctx.save();ctx.translate(-cameraX,0);
+  if(d.fx==='lava'||d.fx==='desert'||d.fx==='final'){
+    ctx.shadowBlur=22;ctx.shadowColor=d.fx==='desert'?'#d97706':d.fx==='final'?'#9333ea':'#ef4444';
+    for(let i=0;i<38;i++){const lx=i*90+Math.sin(frameCount*.03+i)*14,lh=10+Math.sin(frameCount*.05+i*.9)*5;ctx.fillStyle=`hsl(${d.fx==='desert'?40:d.fx==='final'?280:10},100%,${38+Math.sin(frameCount*.04+i)*9}%)`;ctx.fillRect(lx,H-lh,85,lh+12);}
+    ctx.shadowBlur=0;
+  }
+  platforms.forEach(p=>{
+    const px=p.mv?p.x:p.ox;
+    if(p.cloud){
+      ctx.fillStyle='rgba(255,255,255,0.9)';ctx.shadowColor='#93c5fd';ctx.shadowBlur=12;
+      ctx.beginPath();ctx.ellipse(px+p.w/2,p.y+8,p.w/2,12,0,0,Math.PI*2);ctx.fill();
+      ctx.beginPath();ctx.ellipse(px+p.w*.3,p.y+4,p.w*.22,10,0,0,Math.PI*2);ctx.fill();
+      ctx.beginPath();ctx.ellipse(px+p.w*.7,p.y+4,p.w*.2,9,0,0,Math.PI*2);ctx.fill();
+      ctx.shadowBlur=0;
+    }else{
+      ctx.fillStyle=p.icy?'#0e7490':d.platColor;if(p.icy){ctx.shadowColor='#7dd3fc';ctx.shadowBlur=8;}
+      ctx.fillRect(px,p.y,p.w,p.h);ctx.shadowBlur=0;
+      ctx.fillStyle=d.platEdge;ctx.shadowColor=d.platEdge;ctx.shadowBlur=8;ctx.fillRect(px,p.y,p.w,3);ctx.shadowBlur=0;
+      if(p.icy){ctx.fillStyle='rgba(255,255,255,0.18)';ctx.fillRect(px+4,p.y+4,p.w-8,4);}
+    }
+    if(p.mv){ctx.fillStyle='rgba(255,255,255,0.3)';ctx.font='7px monospace';ctx.fillText('◄►',px+p.w/2-8,p.y+13);}
+  });
+  crystals.forEach((c,i)=>{if(c.collected)return;const bob=Math.sin(frameCount*.065+i)*3.5;ctx.save();ctx.translate(c.x+7,c.y+7+bob);ctx.beginPath();ctx.moveTo(0,-9);ctx.lineTo(7,0);ctx.lineTo(0,9);ctx.lineTo(-7,0);ctx.closePath();ctx.fillStyle=d.crystalCol;ctx.shadowColor=d.crystalCol;ctx.shadowBlur=16;ctx.fill();ctx.restore();});
+  bonusStars.forEach(b=>{if(b.collected)return;const p=Math.sin(b.pulse)*3;ctx.save();ctx.translate(b.x+10,b.y+10+p);drawStar(0,0,5,14+p/2,6,d.bonusCol);ctx.restore();});
+  if(portal.active){
+    const pulse=Math.sin(frameCount*.09)*7,px=portal.x+portal.w/2,py=portal.y+portal.h/2;
+    for(let r=0;r<4;r++){ctx.beginPath();ctx.ellipse(px,py,portal.w/2+r*6+pulse,portal.h/2+r*9+pulse,0,0,Math.PI*2);ctx.strokeStyle=`hsla(${270+frameCount*3+r*20},100%,70%,${.55-r*.12})`;ctx.lineWidth=5-r;ctx.stroke();}
+    const gr=ctx.createRadialGradient(px,py,0,px,py,portal.w/2+10);gr.addColorStop(0,'hsla(280,100%,80%,.8)');gr.addColorStop(1,'hsla(260,100%,40%,.1)');ctx.fillStyle=gr;ctx.beginPath();ctx.ellipse(px,py,portal.w/2,portal.h/2,0,0,Math.PI*2);ctx.fill();
+    ctx.fillStyle='#fff';ctx.shadowColor='#a855f7';ctx.shadowBlur=12;ctx.font='7px "Press Start 2P"';ctx.textAlign='center';ctx.fillText(level<9?'ПОРТАЛ':'ФИНИШ!',px,portal.y+portal.h+18);ctx.textAlign='left';ctx.shadowBlur=0;
+  }
+  enemies.forEach(e=>{
+    if(!e.alive)return;ctx.save();ctx.translate(e.x+e.w/2,e.y+e.h/2);if(e.speed<0)ctx.scale(-1,1);
+    const pulse=e.boss?Math.sin(frameCount*.1)*2:0;
+    ctx.fillStyle=d.enemyCol;ctx.shadowColor=d.enemyCol;ctx.shadowBlur=14+pulse*3;ctx.fillRect(-e.w/2,-e.h/2,e.w,e.h);ctx.shadowBlur=0;
+    if(e.boss){ctx.fillStyle='#fbbf24';ctx.fillRect(-12,-e.h/2-10,5,10);ctx.fillRect(-4,-e.h/2-14,5,14);ctx.fillRect(7,-e.h/2-10,5,10);ctx.fillStyle='#ef4444';ctx.fillRect(-e.w/2,-e.h/2-20,e.w,6);ctx.fillStyle='#22c55e';ctx.fillRect(-e.w/2,-e.h/2-20,e.w*(e.hp/3),6);}
+    ctx.fillStyle='#fff';ctx.fillRect(-9,-7,7,7);ctx.fillRect(2,-7,7,7);ctx.fillStyle='#111';ctx.fillRect(-8,-6,5,5);ctx.fillRect(3,-6,5,5);
+    ctx.strokeStyle=d.enemyCol;ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(-7,-e.h/2);ctx.lineTo(-11,-e.h/2-10);ctx.stroke();ctx.beginPath();ctx.moveTo(7,-e.h/2);ctx.lineTo(11,-e.h/2-10);ctx.stroke();
+    ctx.restore();
+  });
+  if(player.invincible===0||Math.floor(frameCount/4)%2===0){
+    ctx.save();ctx.translate(player.x+player.w/2,player.y+player.h/2);ctx.scale(player.facing,1);
+    const leg=player.onGround?Math.sin(player.wf*.18)*5:0;
+    const float=player.onGround?0:Math.sin(frameCount*.15)*1.5;
+
+    // ── АКАЦУКИ ПЛАЩ (длинный, чёрный с красными облаками) ──
+    ctx.fillStyle='#111';
+    // плащ основной
+    ctx.beginPath();ctx.moveTo(-16,-2);ctx.lineTo(16,-2);ctx.lineTo(20,38+leg/2);ctx.lineTo(-20,38+leg/2);ctx.closePath();ctx.fill();
+    // красная окантовка плаща
+    ctx.fillStyle='#cc0000';
+    ctx.fillRect(-16,-2,32,3);
+    // красные облака на плаще
+    ctx.shadowColor='#cc0000';ctx.shadowBlur=4;
+    // облако 1
+    ctx.beginPath();ctx.arc(-7,10,5,Math.PI,0);ctx.arc(-2,8,4,Math.PI,0);ctx.arc(3,10,5,0,Math.PI);ctx.closePath();ctx.fill();
+    // облако 2
+    ctx.beginPath();ctx.arc(-5,24,4,Math.PI,0);ctx.arc(0,22,4,Math.PI,0);ctx.arc(5,24,4,0,Math.PI);ctx.closePath();ctx.fill();
+    ctx.shadowBlur=0;
+
+    // ── СЕТЧАТАЯ РУБАШКА (небольшой треугольник в вырезе) ──
+    ctx.fillStyle='#444';
+    ctx.beginPath();ctx.moveTo(-6,-2);ctx.lineTo(6,-2);ctx.lineTo(0,5);ctx.closePath();ctx.fill();
+    // сетка
+    ctx.strokeStyle='#666';ctx.lineWidth=0.5;
+    for(let gi=-5;gi<=5;gi+=2){ctx.beginPath();ctx.moveTo(gi,-2);ctx.lineTo(gi-2,6);ctx.stroke();}
+
+    // ── РУКИ (белые перчатки) ──
+    ctx.fillStyle='#111';
+    ctx.fillRect(-22,-2,8,22); // левая рука
+    ctx.fillRect(14,-2,8,22); // правая рука
+    ctx.fillStyle='#ddd';
+    ctx.fillRect(-22,18,8,6); // левая перчатка
+    ctx.fillRect(14,18,8,6); // правая перчатка
+
+    // ── ТЕЛО (шея/грудь) ──
+    ctx.fillStyle='#c8a882'; // кожа
+    ctx.fillRect(-5,-6,10,5); // шея
+
+    // ── ГОЛОВА ──
+    // волосы (чёрные, длинные)
+    ctx.fillStyle='#0a0a0a';
+    ctx.fillRect(-14,-22,28,20); // основная голова-волосы
+    // длинные волосы по бокам
+    ctx.fillRect(-15,-22,5,32); // левая прядь
+    ctx.fillRect(10,-22,5,32);  // правая прядь
+    // небольшие пряди вверх
+    ctx.beginPath();ctx.moveTo(-8,-22);ctx.lineTo(-5,-30);ctx.lineTo(-2,-22);ctx.fill();
+    ctx.beginPath();ctx.moveTo(2,-22);ctx.lineTo(5,-30);ctx.lineTo(8,-22);ctx.fill();
+
+    // лицо
+    ctx.fillStyle='#c8a882';
+    ctx.fillRect(-9,-19,18,14);
+
+    // ── ЛИНИИ НА ЛИЦЕ (Итачи) ──
+    ctx.fillStyle='#7a3030';
+    // левые линии под глазом
+    ctx.fillRect(-8,-8,2,5);
+    ctx.fillRect(-6,-6,2,5);
+    // правые линии под глазом
+    ctx.fillRect(4,-8,2,5);
+    ctx.fillRect(6,-6,2,5);
+
+    // ── ГЛАЗА (Шаринган — красные) ──
+    ctx.fillStyle='#cc0000';ctx.shadowColor='#ff0000';ctx.shadowBlur=6;
+    ctx.fillRect(-8,-17,6,5); // левый глаз
+    ctx.fillRect(2,-17,6,5);  // правый глаз
+    ctx.shadowBlur=0;
+    // зрачки
+    ctx.fillStyle='#000';
+    ctx.fillRect(-6,-16,2,3);
+    ctx.fillRect(4,-16,2,3);
+    // узор шаринган (3 точки)
+    ctx.fillStyle='#cc0000';
+    ctx.fillRect(-8,-15,1,1);ctx.fillRect(-5,-14,1,1);ctx.fillRect(-4,-17,1,1);
+    ctx.fillRect(2,-15,1,1); ctx.fillRect(5,-14,1,1); ctx.fillRect(6,-17,1,1);
+
+    // ── ПРОТЕКТОР (повязка на лбу с царапиной) ──
+    ctx.fillStyle='#333';
+    ctx.fillRect(-10,-22,20,5);
+    ctx.fillStyle='#aaa';
+    ctx.fillRect(-7,-21,14,3); // металл
+    ctx.fillStyle='#333';
+    // царапина на повязке (дезертир!)
+    ctx.fillRect(-1,-22,2,5);
+
+    // ── НОГИ ──
+    ctx.fillStyle='#0a0a0a';
+    ctx.fillRect(-10,36,9,10+leg);   // левая нога
+    ctx.fillRect(1,36,9,10-leg);     // правая нога
+    // обувь
+    ctx.fillStyle='#1a1a1a';
+    ctx.fillRect(-11,44+leg,10,5);
+    ctx.fillRect(0,44-leg,10,5);
+
+    // ── ТЕНЬ ПОД НОГАМИ ──
+    if(player.onGround){
+      ctx.fillStyle='rgba(0,0,0,0.2)';
+      ctx.beginPath();ctx.ellipse(0,50,14,4,0,0,Math.PI*2);ctx.fill();
+    }
+
+    // ── ПРЫЖОК: чакра ──
+    if(!player.onGround){
+      ctx.shadowColor='#cc0000';ctx.shadowBlur=20;
+      ctx.strokeStyle='rgba(200,0,0,0.5)';ctx.lineWidth=2;
+      ctx.beginPath();ctx.arc(0,30,12+Math.random()*4,0,Math.PI*2);ctx.stroke();
+      ctx.shadowBlur=0;
+    }
+
+    ctx.restore();
+  }
+  particles.forEach(p=>{ctx.save();ctx.globalAlpha=p.life/p.maxLife;ctx.fillStyle=p.color;ctx.shadowColor=p.color;ctx.shadowBlur=9;ctx.fillRect(p.x-p.size/2,p.y-p.size/2,p.size,p.size);ctx.restore();});
+  ctx.restore();
+  if(snowflakes.length>0){ctx.save();ctx.fillStyle='rgba(200,230,255,0.7)';snowflakes.forEach(f=>{ctx.beginPath();ctx.arc(f.x,f.y,f.size,0,Math.PI*2);ctx.fill();});ctx.restore();}
+  ctx.fillStyle='rgba(0,0,0,0.55)';ctx.fillRect(8,H-20,W-16,12);
+  const progress=Math.min(1,(cameraX+player.x)/(END_X+100));
+  const barG=ctx.createLinearGradient(8,0,W-8,0);barG.addColorStop(0,LEVELS[level].platEdge);barG.addColorStop(1,LEVELS[level].crystalCol);
+  ctx.fillStyle=barG;ctx.shadowColor=LEVELS[level].platEdge;ctx.shadowBlur=8;ctx.fillRect(8,H-20,(W-16)*progress,12);ctx.shadowBlur=0;
+  ctx.fillStyle='#fde68a';ctx.font='13px monospace';ctx.fillText('🏁',W-22,H-7);
+}
+
+function drawFX(d){
+  ctx.save();ctx.globalAlpha=.07;ctx.fillStyle=d.platEdge;
+  for(let i=0;i<6;i++){const bx=((i*450-cameraX*.18)%(W+400))-150;ctx.beginPath();ctx.ellipse(bx,90+i*55,180+i*15,80+i*8,0,0,Math.PI*2);ctx.fill();}
+  ctx.restore();
+  if(d.fx==='ice'||d.fx==='arctic'){ctx.save();ctx.fillStyle='rgba(125,211,252,0.2)';for(let i=0;i<28;i++){const sx=i*105+40,sh=22+Math.sin(i*1.4)*14;ctx.beginPath();ctx.moveTo(sx,0);ctx.lineTo(sx+13,sh);ctx.lineTo(sx-13,sh);ctx.closePath();ctx.fill();}ctx.restore();}
+  if(d.fx==='jungle'){ctx.save();ctx.strokeStyle='rgba(74,222,128,0.3)';ctx.lineWidth=3;for(let i=0;i<22;i++){const vx=i*130+60,vl=40+Math.sin(i*.8)*20;ctx.beginPath();ctx.moveTo(vx,0);ctx.quadraticCurveTo(vx+15,vl/2,vx,vl);ctx.stroke();}ctx.restore();}
+  if(d.fx==='water'){ctx.save();ctx.fillStyle='rgba(125,211,252,0.25)';for(let i=0;i<15;i++){const bx=((i*180+frameCount*.5)%(W+300))-100,by=H-100-((frameCount*.4+i*40)%400);ctx.beginPath();ctx.arc(bx,by,4+i%5,0,Math.PI*2);ctx.fill();}ctx.restore();}
+  if(d.fx==='cyber'){ctx.save();ctx.strokeStyle='rgba(232,121,249,0.07)';ctx.lineWidth=1;for(let x=0;x<W;x+=40){ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x,H);ctx.stroke();}for(let y=0;y<H;y+=40){ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(W,y);ctx.stroke();}ctx.restore();}
+  if(d.fx==='sky'){ctx.save();ctx.fillStyle='rgba(255,255,255,0.15)';for(let i=0;i<8;i++){const cx=((i*300-cameraX*.1+400)%(W+600))-200;ctx.beginPath();ctx.ellipse(cx,80+i*30,100+i*10,35+i*3,0,0,Math.PI*2);ctx.fill();}ctx.restore();}
+  if(d.fx==='desert'){ctx.save();ctx.fillStyle='rgba(251,191,36,0.05)';for(let i=0;i<5;i++){const hx=((i*200+frameCount*.3)%(W+200))-100;ctx.beginPath();ctx.moveTo(hx,H/2);ctx.quadraticCurveTo(hx+50,H/2-20,hx+100,H/2);ctx.strokeStyle='rgba(251,191,36,0.1)';ctx.lineWidth=2;ctx.stroke();}ctx.restore();}
+  if(d.fx==='final'&&frameCount%45<3){ctx.save();ctx.strokeStyle='rgba(251,191,36,0.6)';ctx.lineWidth=2;ctx.beginPath();let lx=Math.random()*W,ly=0;ctx.moveTo(lx,ly);for(let i=0;i<6;i++){lx+=Math.random()*60-30;ly+=80;ctx.lineTo(lx,ly);}ctx.stroke();ctx.restore();}
+}
+
+function drawStar(cx,cy,spikes,outer,inner,color){
+  ctx.beginPath();for(let i=0;i<spikes*2;i++){const r=i%2===0?outer:inner,a=(i/spikes)*Math.PI-Math.PI/2;ctx.lineTo(cx+Math.cos(a)*r,cy+Math.sin(a)*r);}
+  ctx.closePath();ctx.fillStyle=color;ctx.shadowColor=color;ctx.shadowBlur=18;ctx.fill();ctx.shadowBlur=0;
+}
+
+function gameOver(){
+  state='over';const ov=document.getElementById('overlay');ov.style.display='flex';
+  ov.innerHTML=`<h1>ИГРА ОКОНЧЕНА</h1><p>Счёт: <span style="color:#f0abfc;font-size:13px">${score}</span><br><br>Уровень: <span style="color:#fde68a">${level+1}/10</span><br><br><span style="font-size:7px;color:#6d28d9">Некрон ещё на свободе...<br>Попробуй снова!</span></p><button class="btn" onclick="resetGame()">ИГРАТЬ СНОВА</button>`;
+}
+
+function victory(){
+  state='over';const ov=document.getElementById('overlay');ov.style.display='flex';
+  ov.innerHTML=`<h1>ПОБЕДА!</h1><p><span style="color:#fde68a">Все 10 миров покорены!</span><br>Некрон повержен!<br>Кристаллы возвращены!<br><br>Финальный счёт:<br><span style="color:#fbbf24;font-size:18px">${score}</span><br><br><span style="font-size:7px;color:#86efac">Зарк — легенда галактики!</span></p><button class="btn" onclick="resetGame()">ИГРАТЬ СНОВА</button>`;
+}
+
+function resetGame(){score=0;lives=3;document.getElementById('overlay').style.display='none';showStory(0,()=>{loadLevel(0);});}
+</script>
+</body>
+</html>
